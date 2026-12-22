@@ -198,6 +198,15 @@ pub fn generate_bindings(
         builder = builder.opaque_type(opaque_type)
     }
 
+    // Mac Catalyst x86_64 with the iOS 27 SDK: libc++'s __hash_table aliases `__rebind_alloc` with
+    // a template parameter bindgen leaves unnamed (`std___rebind_alloc<_Traits>`), as upstream
+    // rust-skia issue 1331. Catalyst only, so the bindings of every other target stay as they are.
+    if target.system == "ios" && target.abi.as_deref() == Some("macabi") {
+        for opaque_type in ["std::__rebind_alloc.*", "std::__hash_table.*"] {
+            builder = builder.opaque_type(opaque_type)
+        }
+    }
+
     for t in BLOCKLISTED_TYPES {
         builder = builder.blocklist_type(t);
     }

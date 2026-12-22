@@ -33,6 +33,11 @@ impl PlatformDetails for Ios {
             builder.arg("ios_use_simulator", yes());
         }
 
+        // Mac Catalyst: Skia's gn takes the macOS SDK and the iOS support frameworks (DrawnUI's Skia).
+        if IosPlatform::new(arch, abi) == IosPlatform::Catalyst {
+            builder.arg("ios_use_catalyst", yes());
+        }
+
         builder.cflags(extra_skia_cflags(arch, abi));
 
         if let Some(specific_target) = specific_target(arch, abi) {
@@ -81,8 +86,16 @@ fn is_simulator(arch: &str, abi: Option<&str>) -> bool {
 }
 
 fn specific_target(arch: &str, abi: Option<&str>) -> Option<String> {
-    (IosPlatform::new(arch, abi) == IosPlatform::M1Simulator)
-        .then(|| format!("arm64-apple-ios{MIN_IOS_VERSION_M1}.0-simulator"))
+    match IosPlatform::new(arch, abi) {
+        IosPlatform::M1Simulator => Some(format!("arm64-apple-ios{MIN_IOS_VERSION_M1}.0-simulator")),
+        // Versioned, for Skia (C++ and assembly) and bindgen alike: without a version clang takes
+        // the SDK's (iOS 27 headers), and assembly gets no version at all.
+        IosPlatform::Catalyst => Some(format!(
+            "{}-apple-ios{MIN_IOS_VERSION_CATALYST}.0-macabi",
+            clang::target_arch(arch)
+        )),
+        _ => None,
+    }
 }
 
 // TODO: add support for 32 bit devices and simulators.
